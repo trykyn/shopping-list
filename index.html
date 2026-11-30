@@ -169,6 +169,7 @@ h2 .n { font-weight: 600; opacity: .85; }
 /* Aufgeklappter Artikel: Notiz und Datum, darunter drei Aktionen / 펼친 항목: 메모와 날짜, 그 아래 동작 셋 */
 .s-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
 .fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; color: var(--muted); }
+.fld.wide { grid-column: 1 / -1; }
 .fld input { width: 100%; height: 42px; padding: 0 10px; font-size: 16px; color: var(--ink); border-radius: 11px; }
 /* iPhone gibt Datumsfeldern eine eigene Mindestbreite; ohne das ragt das Feld über den Rand hinaus.
    아이폰은 날짜 칸에 자체 최소 너비를 줘서, 이게 없으면 칸이 화면 밖으로 나감. */
@@ -231,7 +232,7 @@ const T = {
     unsorted: '정리 전', unsortedHint: '어디에 보관할지 골라 주세요.',
     fridge: '냉장고', freezer: '냉동고', pantry: '실온',
     exp: '소비기한', left: n => `${n}일 남음`, today: '오늘까지', over: n => `${n}일 지남`, noDate: '기한 없음',
-    memo: '메모', memoPh: '예: 250g 남음',
+    memo: '메모', memoPh: '예: 250g 남음', name: '이름',
     note: '메모 쓰기', notePh: '메모 (예: 2개, 유기농)', noteOk: '저장', txPh: { de: '독일어 번역 고치기', ko: '한국어 번역 고치기' },
     move: '다른 목록으로 옮기기', moveTo: '옮길 곳:',
     again: '다시 사기', used: '다 썼어요',
@@ -260,7 +261,7 @@ const T = {
     unsorted: 'Noch einzuräumen', unsortedHint: 'Bitte auswählen, wo es gelagert wird.',
     fridge: 'Kühlschrank', freezer: 'Gefrierfach', pantry: 'Vorrat',
     exp: 'Haltbar bis', left: n => n === 1 ? 'noch 1 Tag' : `noch ${n} Tage`, today: 'bis heute', over: n => n === 1 ? '1 Tag abgelaufen' : `${n} Tage abgelaufen`, noDate: 'kein Datum',
-    memo: 'Notiz', memoPh: 'z. B. 250 g übrig',
+    memo: 'Notiz', memoPh: 'z. B. 250 g übrig', name: 'Name',
     note: 'Notiz schreiben', notePh: 'Notiz (z. B. 2 Stück, Bio)', noteOk: 'Speichern', txPh: { de: 'Übersetzung (Deutsch)', ko: 'Übersetzung (Koreanisch)' },
     move: 'In eine andere Liste verschieben', moveTo: 'Verschieben nach:',
     again: 'Nochmal kaufen', used: 'Aufgebraucht',
@@ -357,6 +358,9 @@ function guessDays(name) {
   }
   return best && best.d ? best.d : null;
 }
+
+// Haltbarkeit raten, aus dem Namen in jeder Sprache / 어느 언어 이름으로든 보관 기간 추정
+const guessAny = name => guessDays(name) || guessDays(tr(name, 'de')) || guessDays(tr(name, 'ko'));
 
 // Zeigt einen Namen in der gewählten Sprache, egal in welcher er eingegeben wurde.
 // Unbekannte Wörter bleiben, wie sie sind. / 입력한 언어와 상관없이 선택한 언어로 표시. 모르는 단어는 그대로.
@@ -734,16 +738,18 @@ function renderStock(L, due) {
 // 메모와 번역 고치기. 둘째 칸은 다른 언어로 된 번역.
 function editForm(x, L) {
   const { to, tx } = txOf(x.name);
-  return `<form class="move" data-act="note" data-v="${x.id}"><input name="note_${x.id}" value="${esc(x.note || '')}" placeholder="${L.notePh}" maxlength="60" autocomplete="off" enterkeyhint="done">
+  return `<form class="move" data-act="note" data-v="${x.id}"><input name="nm_${x.id}" value="${esc(x.name)}" placeholder="${L.name}" aria-label="${L.name}" maxlength="60" autocomplete="off" enterkeyhint="done">
+    <input name="note_${x.id}" value="${esc(x.note || '')}" placeholder="${L.notePh}" maxlength="60" autocomplete="off" enterkeyhint="done">
     <input name="tx_${x.id}" value="${esc(tx)}" placeholder="${L.txPh[to]}" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="chip">${L.noteOk}</button></form>`;
 }
 
+function badgeHtml(x, L) {
+  if (!x.expires) return `<span class="badge none">${L.noDate}</span>`;
+  const d = daysLeft(x.expires);
+  return `<span class="badge ${d < 0 ? 'bad' : soon(x) ? 'warn' : ''}">${d < 0 ? L.over(-d) : d === 0 ? L.today : L.left(d)}</span>`;
+}
 function stockItem(x, L) {
-  let badge = `<span class="badge none">${L.noDate}</span>`;
-  if (x.expires) {
-    const d = daysLeft(x.expires);
-    badge = `<span class="badge ${d < 0 ? 'bad' : soon(x) ? 'warn' : ''}">${d < 0 ? L.over(-d) : d === 0 ? L.today : L.left(d)}</span>`;
-  }
+  const badge = badgeHtml(x, L);
   // Aufgeklappt: Lagerort, darunter Notiz und Datum (speichern sich beim Verlassen des Felds), dann drei Aktionen.
   // 펼치면: 보관 장소, 그 아래 메모와 날짜(칸을 벗어나면 저장), 그리고 동작 셋.
   // Eine Zeile pro Artikel; Antippen klappt die Bedienung auf. Noch nicht Eingeräumtes zeigt gleich die Lagerorte.
@@ -755,6 +761,7 @@ function stockItem(x, L) {
       : `<div class="s-row">${top}<button class="x" data-act="drop" data-v="${x.id}" title="${L.del}" aria-label="${L.del}">×</button></div>`}
     ${open || !placed ? `<div class="seg">${LOCS.map(l => `<button data-act="loc" data-v="${x.id}:${l}" class="${x.loc === l ? 'on' : ''}">${ic(l)} ${L[l]}</button>`).join('')}</div>` : ''}
     ${open ? `<div class="s-edit">
+        <label class="fld wide">${L.name}<input name="nm_${x.id}" data-act="name" data-v="${x.id}" value="${esc(x.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
         <label class="fld">${L.memo}<input name="note_${x.id}" data-act="memo" data-v="${x.id}" value="${esc(x.note || '')}" placeholder="${L.memoPh}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
         <label class="fld">${L.exp}<input type="date" data-act="exp" data-v="${x.id}" value="${x.expires || ''}"></label></div>
       <div class="s-acts"><button data-act="split" data-v="${x.id}">${L.split}</button>
@@ -864,10 +871,14 @@ const actions = {
     noteId = null;
     if (!i) return;
     if (note) i.note = note; else delete i.note;
+    // Neuer Name; das Übersetzungsfeld zeigte noch die Übersetzung des alten Namens und zählt nur, wenn es geändert wurde.
+    // 새 이름. 번역 칸에는 예전 이름의 번역이 보이던 것이라, 직접 고쳤을 때만 반영.
+    const oldTx = txOf(i.name).tx, name = clean(form.elements['nm_' + v].value), renamed = !!name && name !== i.name;
+    if (renamed) i.name = name;
     // Geänderte Übersetzung merken; ein geleertes Feld holt die automatische zurück.
     // 고친 번역을 기억. 칸을 비우면 자동 번역으로 돌아감.
     const { n, tx: was } = txOf(i.name), tx = clean(form.elements['tx_' + v].value);
-    if (tx === was) return;
+    if (tx === was || (renamed && tx === oldTx)) return;
     const key = memoId(n), m = byId('memo', key);
     take('fix', fixId(n));
     if (tx) S.fix.push({ id: fixId(n), to: tx });
@@ -897,7 +908,7 @@ const actions = {
     // Liste ohne Lebensmittel: nur abhaken oder wieder öffnen / 음식이 아닌 목록: 체크하거나 다시 풀기만
     if (s && s.plain) { if (i.done) delete i.done; else i.done = true; return; }
     take('items', v);
-    const bought = iso(new Date()), days = guessDays(i.name) || guessDays(tr(i.name, 'de')) || guessDays(tr(i.name, 'ko'));
+    const bought = iso(new Date()), days = guessAny(i.name);
     // Lag es zuletzt im Vorrat? Dann gleich wieder dorthin. / 지난번에 실온에 뒀으면 바로 실온으로.
     const m = byId('memo', memoId(i.name));
     const x = { id: i.id, name: i.name, ...(i.note && { note: i.note }), store: i.store, loc: m && m.loc === 'pantry' ? 'pantry' : null, bought, days, expires: null };
@@ -930,6 +941,24 @@ const actions = {
     const li = el.closest('li');
     li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x);
     li.dataset.find = findKey(x);
+    return false;
+  },
+  // Name eines gekauften Artikels ändern (z. B. ein langer Name aus dem Online-Laden); wie die Notiz ohne Neuzeichnen.
+  // 구입한 물건의 이름 고치기 (예: 인터넷 주문에서 온 긴 이름). 메모처럼 화면을 다시 그리지 않음.
+  name(v, el) {
+    const x = byId('stock', v), name = clean(el.value);
+    if (x && !name) el.value = x.name;
+    if (!x || !name || name === x.name) return false;
+    x.name = name;
+    // Ein geschätztes Datum passt sich dem neuen Namen an, ein selbst gesetztes bleibt. / 추정한 날짜는 새 이름에 맞추고, 직접 넣은 날짜는 그대로.
+    if (!x.manual) { x.days = guessAny(name); autoDate(x); }
+    save();
+    const li = el.closest('li'), date = li.querySelector('input[type=date]');
+    li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x);
+    li.querySelector('.badge').outerHTML = badgeHtml(x, t());
+    li.dataset.find = findKey(x);
+    if (date) date.value = x.expires || '';
+    translateOnline(name);
     return false;
   },
   exp(v, el) {
@@ -988,7 +1017,7 @@ function run(act, v, el) {
   if (!actions[act]) return;
   if (actions[act](v, el) === false) return;
   commit();
-  if (act === 'noteOpen' && noteId) app.querySelector('form[data-act=note] input').focus();
+  if (act === 'noteOpen' && noteId) app.querySelector('form[data-act=note] input[name^=note_]').focus();
   if (act === 'add') app.querySelector('.add input').focus();
 }
 // iPhone-Safari beachtet user-scalable=no nicht; dort das Zwei-Finger-Vergrößern eigens abfangen.
@@ -1010,11 +1039,14 @@ app.addEventListener('click', e => {
   if (el) run(el.dataset.act, el.dataset.v, el);
 });
 // Die Notiz speichert sich beim Verlassen des Felds; die Eingabetaste verlässt es. / 메모는 칸을 벗어나면 저장. 엔터를 누르면 칸을 벗어남.
-app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-act=memo]')) e.target.blur(); });
-app.addEventListener('focusout', e => { if (e.target.matches('input[data-act=memo]')) run('memo', e.target.dataset.v, e.target); });
+// Felder, die sich beim Verlassen ohne Neuzeichnen speichern / 칸을 벗어나면 화면을 다시 그리지 않고 저장되는 칸
+const QUIET = 'input[data-act=memo], input[data-act=name]';
+app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches(QUIET)) e.target.blur(); });
+app.addEventListener('focusout', e => { if (e.target.matches(QUIET)) run(e.target.dataset.act, e.target.dataset.v, e.target); });
 const wants = {}; // zuletzt gewählter Haken je Artikel, bis er ausgeführt ist / 항목마다 마지막으로 누른 체크 상태 (실행 전까지)
 app.addEventListener('change', e => {
-  const el = e.target.closest('input[data-act]:not([data-act=memo])');
+  const el = e.target.closest('input[data-act]');
+  if (el && el.matches(QUIET)) return;
   if (!el) return;
   // Kurz abgehakt zeigen, dann erst ausführen – und nur, wenn der Haken dann noch anders steht als der Artikel
   // (wer gleich wieder abwählt, kauft nichts). / 체크 표시를 잠깐 보여 준 뒤 실행. 그때도 체크 상태가 항목과
