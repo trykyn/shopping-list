@@ -21,7 +21,7 @@
   --accent: #0b7a45; --soft: #e4f6ec; --field: #f1f5f2; --check: #0f9d58; --on-check: #ffffff;
   --sun: #ffd84a; --sun-ink: #3d3200; --memo: #6b5600; --memo-bg: #fff3c2;
   --ok: #0b6b3c; --warn: #b9480c; --warn-bg: #ffe6d1; --bad: #ffffff; --bad-bg: #d92d20;
-  --freezer: #2f7de1; --pantry: #e08a1e; --box: #55615a; --cold: #2f7de1; --warm: #d07d12;
+  --freezer: #2f7de1; --keller: #4a55a8; --pantry: #e08a1e; --box: #55615a; --cold: #2f7de1; --deep: #4a55a8; --warm: #d07d12;
   --sans: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -30,7 +30,7 @@
     --accent: #6fdca4; --soft: #173526; --field: #1f2622; --check: #2fbf79; --on-check: #0c2418;
     --sun: #f2c73a; --sun-ink: #2e2600; --memo: #f2d675; --memo-bg: #3a3212;
     --ok: #6fdca4; --warn: #ffa36b; --warn-bg: #3a2618; --bad-bg: #d9463a;
-    --freezer: #2a63b5; --pantry: #a8661a; --box: #3d4741; --cold: #86b4ff; --warm: #f0b35a;
+    --freezer: #2a63b5; --keller: #434c96; --pantry: #a8661a; --box: #3d4741; --cold: #86b4ff; --deep: #b0b8ff; --warm: #f0b35a;
   }
 }
 /* Kein Vergrößern, weder durch Doppeltippen noch mit zwei Fingern; nur Scrollen (siehe auch viewport und gesturestart).
@@ -140,6 +140,7 @@ h2 {
 h2 .n { font-weight: 600; opacity: .85; }
 .fridge h2 { background: var(--brand); }
 .freezer h2 { background: var(--freezer); }
+.keller h2 { background: var(--keller); }
 .pantry h2 { background: var(--pantry); }
 .hint { color: var(--muted); font-size: 14px; margin: 8px 4px 0; }
 .s-item { display: flow-root; padding: 0 4px; }
@@ -156,15 +157,20 @@ h2 .n { font-weight: 600; opacity: .85; }
 .badge.warn { color: var(--warn); background: var(--warn-bg); }
 .badge.bad { color: var(--bad); background: var(--bad-bg); }
 .badge.none { color: var(--muted); font-weight: 400; background: none; }
-.seg { display: flex; gap: 5px; margin-bottom: 12px; }
+/* Vier Lagerorte: in einer Reihe, auf schmalen Geräten und mit den langen deutschen Wörtern 2 × 2
+   보관 장소 넷: 한 줄, 좁은 화면과 긴 독일어에서는 두 줄에 둘씩 */
+.seg { display: grid; grid-template-columns: repeat(4, auto); gap: 5px; margin-bottom: 12px; }
+@media (max-width: 359px) { .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 519px) { .seg.de { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .seg button {
-  flex: 1 1 auto; min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 4px;
   padding: 8px 4px; white-space: nowrap; font-size: 14px; border-radius: 11px; background: var(--field);
 }
 .seg button.on { background: var(--check); color: var(--on-check); font-weight: 700; }
 .seg .ic { margin-right: 0; }
 .seg .ic.fridge { color: var(--check); }
 .seg .ic.freezer { color: var(--cold); }
+.seg .ic.keller { color: var(--deep); }
 .seg .ic.pantry { color: var(--warm); }
 .seg button.on .ic { color: inherit; }
 /* Aufgeklappter Artikel: Notiz und Datum, darunter drei Aktionen / 펼친 항목: 메모와 날짜, 그 아래 동작 셋 */
@@ -231,7 +237,7 @@ const T = {
     newStore: '새 장보기 목록 이름 (예: 드럭스토어)', manage: '목록 관리', delStore: n => `"${n}" 목록 삭제`,
     delStoreQ: n => `"${n}" 목록과 그 안의 항목을 모두 삭제할까요?`,
     unsorted: '정리 전', unsortedHint: '어디에 보관할지 골라 주세요.',
-    fridge: '냉장고', freezer: '냉동고', pantry: '실온',
+    fridge: '냉장고', freezer: '냉동고', keller: 'Keller', pantry: '실온',
     exp: '소비기한', left: n => `${n}일 남음`, today: '오늘까지', over: n => `${n}일 지남`, noDate: '기한 없음',
     memo: '메모', memoPh: '예: 250g 남음', name: '이름',
     note: '메모 쓰기', notePh: '메모 (예: 2개, 유기농)', noteOk: '저장', txPh: { de: '독일어 번역 고치기', ko: '한국어 번역 고치기' },
@@ -261,7 +267,7 @@ const T = {
     newStore: 'Name der neuen Einkaufsliste (z. B. Drogerie)', manage: 'Liste verwalten', delStore: n => `Liste „${n}“ löschen`,
     delStoreQ: n => `Liste „${n}“ mit allen Artikeln löschen?`,
     unsorted: 'Noch einzuräumen', unsortedHint: 'Bitte auswählen, wo es gelagert wird.',
-    fridge: 'Kühlschrank', freezer: 'Gefrierfach', pantry: 'Vorrat',
+    fridge: 'Kühlschrank', freezer: 'Gefrierfach', keller: 'Keller', pantry: 'Vorrat',
     exp: 'Haltbar bis', left: n => n === 1 ? 'noch 1 Tag' : `noch ${n} Tage`, today: 'bis heute', over: n => n === 1 ? '1 Tag abgelaufen' : `${n} Tage abgelaufen`, noDate: 'kein Datum',
     memo: 'Notiz', memoPh: 'z. B. 250 g übrig', name: 'Name',
     note: 'Notiz schreiben', notePh: 'Notiz (z. B. 2 Stück, Bio)', noteOk: 'Speichern', txPh: { de: 'Übersetzung (Deutsch)', ko: 'Übersetzung (Koreanisch)' },
@@ -432,12 +438,16 @@ function txOf(name) {
 
 // ---------- Zustand / 상태 ----------
 const KEY = 'shopping-list-v1';
-const LOCS = ['fridge', 'freezer', 'pantry'];
+const LOCS = ['fridge', 'freezer', 'keller', 'pantry'];
+// Die Gefriertruhe im Keller ist für alle Apps auch 'freezer', nur mit spot 'keller' (siehe ../fridge/places.js).
+// Keller의 냉동고도 모든 앱에서 'freezer'이고, spot이 'keller'인 것만 다름 (../fridge/places.js 참고).
+const locOf = x => x.loc === 'freezer' && x.spot === 'keller' ? 'keller' : LOCS.includes(x.loc) ? x.loc : null;
 // Gezeichnete Symbole (Linien, 24er Raster) statt Emoji; die Farbe kommt aus dem Text bzw. dem Lagerort.
 // 이모지 대신 선으로 그린 아이콘. 색은 글자색이나 보관 장소 색을 따름.
 const SHAPES = {
   fridge: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9.5 6v1.5M9.5 13v3"/>',
   freezer: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
+  keller: '<path d="M3.500 11.500h17v8h-17zM3.500 11.500l2.500-3h12l2.500 3M6 8.500v-4h12v4M10.500 6.500h3"/>',
   pantry: '<path d="M3.5 10h17l-1.6 9.5H5.1zM8 10l3-6M16 10l-3-6M9.5 13.5v2.5M14.5 13.5v2.5"/>',
   box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -720,7 +730,7 @@ function renderStock(L, due) {
     autocomplete="off" enterkeyhint="search"><button type="button" class="x" data-clear-search aria-label="${L.clear}" hidden>×</button></div>`;
   // Erst das noch nicht Eingeräumte, dann je Lagerort / 정리 전 물건 먼저, 그다음 보관 장소별
   for (const loc of [null, ...LOCS]) {
-    const xs = S.stock.filter(x => (LOCS.includes(x.loc) ? x.loc : null) === loc)
+    const xs = S.stock.filter(x => locOf(x) === loc)
       .sort((a, b) => (a.expires || '9999').localeCompare(b.expires || '9999'));
     if (!xs.length) continue;
     h += `<section class="stock-sec ${loc || ''}"><h2>${ic(loc || 'box')}${loc ? L[loc] : L.unsorted}<span class="n">${xs.length}</span></h2>`;
@@ -747,11 +757,11 @@ function editForm(x, L) {
 }
 
 // Menge und Beutelnummer aus der Kühlschrank-App (../fridge/places.js); ohne sie bleibt die Zeile weg.
-// Auf welchem Regal oder in welcher Schublade etwas liegt, zeigt nur die Kühlschrank-App; nur die Truhe im Keller steht auch hier.
+// Auf welchem Regal oder in welcher Schublade etwas liegt, zeigt nur die Kühlschrank-App.
 // 냉장고 앱에서 온 양과 봉투 번호 (../fridge/places.js). 못 불러오면 이 줄만 안 보임.
-// 어느 선반·서랍에 있는지는 냉장고 앱에서만 보여 줌. Keller의 냉동고에 있는 것만 여기에도 표시.
+// 어느 선반·서랍에 있는지는 냉장고 앱에서만 보여 줌.
 function spotHtml(x) {
-  const R = window.Fridge, parts = R ? [x.loc === 'freezer' && x.spot === 'keller' && 'Keller', R.packText(x, S.lang), x.no && (S.lang === 'ko' ? x.no + '번' : 'Nr. ' + x.no)].filter(Boolean) : [];
+  const R = window.Fridge, parts = R ? [R.packText(x, S.lang), x.no && (S.lang === 'ko' ? x.no + '번' : 'Nr. ' + x.no)].filter(Boolean) : [];
   return parts.length ? `<small class="spot">${parts.join(' · ')}</small>` : '';
 }
 // Mehrere eingefrorene Beutel in einem Eintrag / 소분한 봉지가 여러 개 든 항목
@@ -767,12 +777,12 @@ function stockItem(x, L) {
   // 펼치면: 보관 장소, 그 아래 메모와 날짜(칸을 벗어나면 저장), 그리고 동작 셋.
   // Eine Zeile pro Artikel; Antippen klappt die Bedienung auf. Noch nicht Eingeräumtes zeigt gleich die Lagerorte.
   // 물건마다 한 줄, 누르면 펼쳐짐. 정리 전 물건은 보관 장소 버튼을 바로 보여 줌.
-  const open = x.id === openId, placed = LOCS.includes(x.loc);
+  const open = x.id === openId, at = locOf(x), placed = !!at;
   const top = `<button class="s-top" data-act="open" data-v="${x.id}" aria-expanded="${open}">
       <span class="name">${nameHtml(x.name)}${noteHtml(x)}${spotHtml(x)}</span>${badge}<span class="chev">${open ? '▴' : '▾'}</span></button>`;
   return `<li class="s-item" data-find="${esc(findKey(x))}">${placed ? top
       : `<div class="s-row">${top}<button class="x" data-act="drop" data-v="${x.id}" title="${L.del}" aria-label="${L.del}">×</button></div>`}
-    ${open || !placed ? `<div class="seg">${LOCS.map(l => `<button data-act="loc" data-v="${x.id}:${l}" class="${x.loc === l ? 'on' : ''}">${ic(l)} ${L[l]}</button>`).join('')}</div>` : ''}
+    ${open || !placed ? `<div class="seg ${S.lang}">${LOCS.map(l => `<button data-act="loc" data-v="${x.id}:${l}" class="${at === l ? 'on' : ''}">${ic(l)} ${L[l]}</button>`).join('')}</div>` : ''}
     ${open ? `<div class="s-edit">
         <label class="fld wide">${L.name}<input name="nm_${x.id}" data-act="name" data-v="${x.id}" value="${esc(x.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
         <label class="fld">${L.memo}<input name="note_${x.id}" data-act="memo" data-v="${x.id}" value="${esc(x.note || '')}" placeholder="${L.memoPh}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
@@ -935,15 +945,19 @@ const actions = {
   // Lagerort wählen; ein selbst eingetragenes Datum bleibt, ein geschätztes wird neu berechnet.
   // 보관 장소 선택. 직접 입력한 날짜는 그대로 두고, 자동 계산한 날짜만 다시 계산.
   loc(v) {
-    const [id, loc] = v.split(':'), x = byId('stock', id);
+    const [id, to] = v.split(':'), x = byId('stock', id);
     if (!x) return;
-    const thawed = x.loc === 'freezer' && loc !== 'freezer';
+    const loc = to === 'keller' ? 'freezer' : to, was = x.loc, thawed = was === 'freezer' && loc !== 'freezer';
     x.loc = loc;
+    if (to === 'keller') x.spot = to; else if (x.spot === 'keller') delete x.spot;
     // Nur "Vorrat" wird gemerkt; Kühlschrank und Gefrierfach wählt man jedes Mal neu.
     // 실온만 기억. 냉장고·냉동고는 매번 직접 고름.
     const key = memoId(x.name);
     take('memo', key);
     if (loc === 'pantry') S.memo.push({ id: key, loc });
+    // Gefroren nur umgeräumt (oben ↔ Keller): Datum bleibt / 얼린 채로 자리만 바꿈: 날짜는 그대로
+    if (was === 'freezer' && loc === 'freezer') return;
+    if (loc === 'freezer') x.frozen ||= iso(new Date()); // Einfrierdatum, auch für die Kühlschrank-App / 얼린 날, 냉장고 앱에서도 씀
     if (!x.manual) autoDate(x);
     // Aufgetautes hält ab heute, nicht ab dem Kaufdatum / 녹인 것은 산 날이 아니라 오늘부터 셈
     if (thawed) { delete x.manual; delete x.frozen; x.expires = loc === 'fridge' && x.days ? addDays(iso(new Date()), x.days) : null; }
