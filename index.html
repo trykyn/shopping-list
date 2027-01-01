@@ -109,6 +109,7 @@ input[type=checkbox]:checked {
   display: inline-block; max-width: 100%; margin-left: 8px; padding: 1px 7px; border-radius: 6px; vertical-align: baseline;
   font-size: 15px; font-weight: 600; color: var(--memo); background: var(--memo-bg);
 }
+.spot { display: block; margin-top: 1px; color: var(--muted); font-size: 14px; font-weight: 400; }
 .x { color: var(--muted); padding: 6px 8px; font-size: 20px; line-height: 1; border-radius: 8px; }
 .x:hover { color: var(--ink); }
 .move { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); padding: 0 0 4px 38px; }
@@ -236,6 +237,7 @@ const T = {
     note: '메모 쓰기', notePh: '메모 (예: 2개, 유기농)', noteOk: '저장', txPh: { de: '독일어 번역 고치기', ko: '한국어 번역 고치기' },
     move: '다른 목록으로 옮기기', moveTo: '옮길 곳:',
     again: '다시 사기', used: '다 썼어요',
+    placed: (loc, spot) => `${loc}: ${spot}`, useOne: '1봉 썼어요', usedOne: n => `1봉 썼어요. ${n}봉 남았어요`, againAdd: '살 것에 적었어요',
     split: '나누기', splitMsg: "둘로 나눴어요. 새 것은 '정리 전'에 있어요", sugg: '자주 사는 것', dup: '이미 목록에 있어요',
     undo: '되돌리기', removed: '지웠어요', boughtMsg: '구입한 것으로 옮겼어요', usedMsg: '다 쓴 것으로 지웠어요',
     againMsg: '살 것으로 옮겼어요', listGone: '목록을 지웠어요',
@@ -265,6 +267,7 @@ const T = {
     note: 'Notiz schreiben', notePh: 'Notiz (z. B. 2 Stück, Bio)', noteOk: 'Speichern', txPh: { de: 'Übersetzung (Deutsch)', ko: 'Übersetzung (Koreanisch)' },
     move: 'In eine andere Liste verschieben', moveTo: 'Verschieben nach:',
     again: 'Nochmal kaufen', used: 'Aufgebraucht',
+    placed: (loc, spot) => `${loc}: ${spot}`, useOne: '1 Beutel weg', usedOne: n => `1 Beutel verbraucht, noch ${n}`, againAdd: 'Auf die Liste gesetzt',
     split: 'Teilen', splitMsg: 'Geteilt. Der neue Teil steht unter „Noch einräumen“', sugg: 'Oft gekauft', dup: 'Steht schon auf der Liste',
     undo: 'Rückgängig', removed: 'Gelöscht', boughtMsg: 'Nach „Gekauft“ verschoben', usedMsg: 'Als aufgebraucht entfernt',
     againMsg: 'Wieder auf die Liste gesetzt', listGone: 'Liste gelöscht',
@@ -743,6 +746,15 @@ function editForm(x, L) {
     <input name="tx_${x.id}" value="${esc(tx)}" placeholder="${L.txPh[to]}" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="chip">${L.noteOk}</button></form>`;
 }
 
+// Platz im Kühlschrank: die Regeln kommen aus der Kühlschrank-App (../fridge/places.js); ohne sie bleibt die Zeile weg.
+// 냉장고 안 자리: 규칙은 냉장고 앱의 파일(../fridge/places.js)에서. 못 불러오면 이 줄만 안 보임.
+function spotHtml(x) {
+  const R = window.Fridge, id = R && R.spotFor(x, S.fridge);
+  if (!id) return '';
+  return `<small class="spot">${[R.spotName(id, S.lang), R.packText(x, S.lang), x.no && (S.lang === 'ko' ? x.no + '번' : 'Nr. ' + x.no)].filter(Boolean).join(' · ')}</small>`;
+}
+// Mehrere eingefrorene Beutel in einem Eintrag / 소분한 봉지가 여러 개 든 항목
+const bags = x => Math.round(x.packs) || 1;
 function badgeHtml(x, L) {
   if (!x.expires) return `<span class="badge none">${L.noDate}</span>`;
   const d = daysLeft(x.expires);
@@ -756,7 +768,7 @@ function stockItem(x, L) {
   // 물건마다 한 줄, 누르면 펼쳐짐. 정리 전 물건은 보관 장소 버튼을 바로 보여 줌.
   const open = x.id === openId, placed = LOCS.includes(x.loc);
   const top = `<button class="s-top" data-act="open" data-v="${x.id}" aria-expanded="${open}">
-      <span class="name">${nameHtml(x.name)}${noteHtml(x)}</span>${badge}<span class="chev">${open ? '▴' : '▾'}</span></button>`;
+      <span class="name">${nameHtml(x.name)}${noteHtml(x)}${spotHtml(x)}</span>${badge}<span class="chev">${open ? '▴' : '▾'}</span></button>`;
   return `<li class="s-item" data-find="${esc(findKey(x))}">${placed ? top
       : `<div class="s-row">${top}<button class="x" data-act="drop" data-v="${x.id}" title="${L.del}" aria-label="${L.del}">×</button></div>`}
     ${open || !placed ? `<div class="seg">${LOCS.map(l => `<button data-act="loc" data-v="${x.id}:${l}" class="${x.loc === l ? 'on' : ''}">${ic(l)} ${L[l]}</button>`).join('')}</div>` : ''}
@@ -764,9 +776,9 @@ function stockItem(x, L) {
         <label class="fld wide">${L.name}<input name="nm_${x.id}" data-act="name" data-v="${x.id}" value="${esc(x.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
         <label class="fld">${L.memo}<input name="note_${x.id}" data-act="memo" data-v="${x.id}" value="${esc(x.note || '')}" placeholder="${L.memoPh}" maxlength="60" autocomplete="off" enterkeyhint="done"></label>
         <label class="fld">${L.exp}<input type="date" data-act="exp" data-v="${x.id}" value="${x.expires || ''}"></label></div>
-      <div class="s-acts"><button data-act="split" data-v="${x.id}">${L.split}</button>
+      <div class="s-acts">${bags(x) > 1 ? `<button data-act="used" data-v="${x.id}">${L.used}</button>` : `<button data-act="split" data-v="${x.id}">${L.split}</button>`}
         <button data-act="again" data-v="${x.id}">${L.again}</button>
-        <button class="main" data-act="used" data-v="${x.id}">${L.used}</button></div>` : ''}</li>`;
+        <button class="main" data-act="${bags(x) > 1 ? 'useOne' : 'used'}" data-v="${x.id}">${bags(x) > 1 ? L.useOne : L.used}</button></div>` : ''}</li>`;
 }
 
 // ---------- Suche in "Gekauft" / 구입한 것 검색 ----------
@@ -897,6 +909,7 @@ const actions = {
     const x = byId('stock', v);
     if (!x) return;
     const y = { ...x, id: uid(), loc: null };
+    delete y.no; delete y.spot; // Beutelnummer und Platz gehören zum alten Teil / 봉투 번호와 자리는 원래 것에만
     if (!y.manual) autoDate(y);
     S.stock.push(y);
     openId = y.id;
@@ -923,6 +936,7 @@ const actions = {
   loc(v) {
     const [id, loc] = v.split(':'), x = byId('stock', id);
     if (!x) return;
+    const thawed = x.loc === 'freezer' && loc !== 'freezer';
     x.loc = loc;
     // Nur "Vorrat" wird gemerkt; Kühlschrank und Gefrierfach wählt man jedes Mal neu.
     // 실온만 기억. 냉장고·냉동고는 매번 직접 고름.
@@ -930,6 +944,10 @@ const actions = {
     take('memo', key);
     if (loc === 'pantry') S.memo.push({ id: key, loc });
     if (!x.manual) autoDate(x);
+    // Aufgetautes hält ab heute, nicht ab dem Kaufdatum / 녹인 것은 산 날이 아니라 오늘부터 셈
+    if (thawed) { delete x.manual; delete x.frozen; x.expires = loc === 'fridge' && x.days ? addDays(iso(new Date()), x.days) : null; }
+    const R = window.Fridge, spot = R && R.spotFor(x, S.fridge);
+    if (spot) toast(t().placed(t()[loc], R.spotName(spot, S.lang)));
   },
   // Notiz speichern, ohne neu zu zeichnen: sonst ginge das Antippen eines Knopfs direkt nach dem Schreiben verloren.
   // 메모는 화면을 다시 그리지 않고 저장. 다시 그리면 쓰자마자 누른 버튼이 안 눌림.
@@ -939,7 +957,7 @@ const actions = {
     if (note) x.note = note; else delete x.note;
     save();
     const li = el.closest('li');
-    li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x);
+    li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x) + spotHtml(x);
     li.dataset.find = findKey(x);
     return false;
   },
@@ -954,7 +972,7 @@ const actions = {
     if (!x.manual) { x.days = guessAny(name); autoDate(x); }
     save();
     const li = el.closest('li'), date = li.querySelector('input[type=date]');
-    li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x);
+    li.querySelector('.name').innerHTML = nameHtml(x.name) + noteHtml(x) + spotHtml(x);
     li.querySelector('.badge').outerHTML = badgeHtml(x, t());
     li.dataset.find = findKey(x);
     if (date) date.value = x.expires || '';
@@ -978,19 +996,28 @@ const actions = {
     if (!x) return;
     const store = S.stores.some(s => s.id === x.store) ? x.store : (S.stores[0] || {}).id;
     if (!store) return false; // keine Liste mehr da: nichts wegwerfen / 목록이 하나도 없으면 그대로 둠
-    const back = { stock: [x], drop: { items: [] } };
+    // Sind noch Beutel da, bleibt der Eintrag stehen / 봉지가 더 남아 있으면 냉동실 것은 그대로 둠
+    const stays = bags(x) > 1, back = { stock: stays ? [] : [x], drop: { items: [] } };
     if (!S.items.some(i => i.store === store && sameKey(i.name) === sameKey(x.name))) {
       const i = { id: uid(), store, name: x.name, ...(x.note && { note: x.note }) };
       S.items.push(i);
       back.drop.items.push(i.id);
     }
-    take('stock', v);
-    toast(t().againMsg, back);
+    if (!stays) take('stock', v);
+    toast(stays ? t().againAdd : t().againMsg, back);
   },
   // Aus "Gekauft" löschen (z. B. versehentlich abgehakt) / 구입한 것에서 지우기 (예: 잘못 체크한 것)
   drop(v) {
     const x = take('stock', v);
     if (x) toast(t().removed, { stock: [x] });
+  },
+  // Einen Beutel verbrauchen / 한 봉만 쓰기
+  useOne(v) {
+    const x = byId('stock', v);
+    if (!x) return;
+    const old = { ...x };
+    x.packs = bags(x) - 1;
+    toast(t().usedOne(x.packs), { stock: [old], drop: { stock: [x.id] } });
   },
   used(v) {
     const x = take('stock', v);
@@ -1110,6 +1137,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }).catch(() => {});
 }
 </script>
+<script src="../fridge/places.js" async onload="render()"></script>
 <script src="firebase-config.js"></script>
 <script type="module">
 // ---------- Konto & gemeinsame Liste (Firebase) / 계정과 공유 목록 ----------
@@ -1163,6 +1191,7 @@ if (cfg) {
       const d = snap.data();
       S.remote = JSON.parse(JSON.stringify(Object.fromEntries(KINDS.map(k => [k, d[k] || {}]))));
       for (const k of KINDS) S[k] = Object.values(JSON.parse(JSON.stringify(S.remote[k]))).sort(byOrder);
+      S.fridge = JSON.parse(JSON.stringify(d.fridge || {})); // nur lesen: Platzregeln der Kühlschrank-App / 읽기만: 냉장고 앱의 자리 규칙
       S.stores.sort((a, b) => rank(a) - rank(b));
       keep();
       refresh();
