@@ -237,7 +237,7 @@ const T = {
     note: '메모 쓰기', notePh: '메모 (예: 2개, 유기농)', noteOk: '저장', txPh: { de: '독일어 번역 고치기', ko: '한국어 번역 고치기' },
     move: '다른 목록으로 옮기기', moveTo: '옮길 곳:',
     again: '다시 사기', used: '다 썼어요',
-    placed: (loc, spot) => `${loc}: ${spot}`, useOne: '1봉 썼어요', usedOne: n => `1봉 썼어요. ${n}봉 남았어요`, againAdd: '살 것에 적었어요',
+    useOne: '1봉 썼어요', usedOne: n => `1봉 썼어요. ${n}봉 남았어요`, againAdd: '살 것에 적었어요',
     split: '나누기', splitMsg: "둘로 나눴어요. 새 것은 '정리 전'에 있어요", sugg: '자주 사는 것', dup: '이미 목록에 있어요',
     undo: '되돌리기', removed: '지웠어요', boughtMsg: '구입한 것으로 옮겼어요', usedMsg: '다 쓴 것으로 지웠어요',
     againMsg: '살 것으로 옮겼어요', listGone: '목록을 지웠어요',
@@ -267,7 +267,7 @@ const T = {
     note: 'Notiz schreiben', notePh: 'Notiz (z. B. 2 Stück, Bio)', noteOk: 'Speichern', txPh: { de: 'Übersetzung (Deutsch)', ko: 'Übersetzung (Koreanisch)' },
     move: 'In eine andere Liste verschieben', moveTo: 'Verschieben nach:',
     again: 'Nochmal kaufen', used: 'Aufgebraucht',
-    placed: (loc, spot) => `${loc}: ${spot}`, useOne: '1 Beutel weg', usedOne: n => `1 Beutel verbraucht, noch ${n}`, againAdd: 'Auf die Liste gesetzt',
+    useOne: '1 Beutel weg', usedOne: n => `1 Beutel verbraucht, noch ${n}`, againAdd: 'Auf die Liste gesetzt',
     split: 'Teilen', splitMsg: 'Geteilt. Der neue Teil steht unter „Noch einräumen“', sugg: 'Oft gekauft', dup: 'Steht schon auf der Liste',
     undo: 'Rückgängig', removed: 'Gelöscht', boughtMsg: 'Nach „Gekauft“ verschoben', usedMsg: 'Als aufgebraucht entfernt',
     againMsg: 'Wieder auf die Liste gesetzt', listGone: 'Liste gelöscht',
@@ -746,12 +746,13 @@ function editForm(x, L) {
     <input name="tx_${x.id}" value="${esc(tx)}" placeholder="${L.txPh[to]}" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="chip">${L.noteOk}</button></form>`;
 }
 
-// Platz im Kühlschrank: die Regeln kommen aus der Kühlschrank-App (../fridge/places.js); ohne sie bleibt die Zeile weg.
-// 냉장고 안 자리: 규칙은 냉장고 앱의 파일(../fridge/places.js)에서. 못 불러오면 이 줄만 안 보임.
+// Menge und Beutelnummer aus der Kühlschrank-App (../fridge/places.js); ohne sie bleibt die Zeile weg.
+// Auf welchem Regal oder in welcher Schublade etwas liegt, zeigt nur die Kühlschrank-App.
+// 냉장고 앱에서 온 양과 봉투 번호 (../fridge/places.js). 못 불러오면 이 줄만 안 보임.
+// 어느 선반·서랍에 있는지는 냉장고 앱에서만 보여 줌.
 function spotHtml(x) {
-  const R = window.Fridge, id = R && R.spotFor(x, S.fridge);
-  if (!id) return '';
-  return `<small class="spot">${[R.spotName(id, S.lang), R.packText(x, S.lang), x.no && (S.lang === 'ko' ? x.no + '번' : 'Nr. ' + x.no)].filter(Boolean).join(' · ')}</small>`;
+  const R = window.Fridge, parts = R ? [R.packText(x, S.lang), x.no && (S.lang === 'ko' ? x.no + '번' : 'Nr. ' + x.no)].filter(Boolean) : [];
+  return parts.length ? `<small class="spot">${parts.join(' · ')}</small>` : '';
 }
 // Mehrere eingefrorene Beutel in einem Eintrag / 소분한 봉지가 여러 개 든 항목
 const bags = x => Math.round(x.packs) || 1;
@@ -946,8 +947,6 @@ const actions = {
     if (!x.manual) autoDate(x);
     // Aufgetautes hält ab heute, nicht ab dem Kaufdatum / 녹인 것은 산 날이 아니라 오늘부터 셈
     if (thawed) { delete x.manual; delete x.frozen; x.expires = loc === 'fridge' && x.days ? addDays(iso(new Date()), x.days) : null; }
-    const R = window.Fridge, spot = R && R.spotFor(x, S.fridge);
-    if (spot) toast(t().placed(t()[loc], R.spotName(spot, S.lang)));
   },
   // Notiz speichern, ohne neu zu zeichnen: sonst ginge das Antippen eines Knopfs direkt nach dem Schreiben verloren.
   // 메모는 화면을 다시 그리지 않고 저장. 다시 그리면 쓰자마자 누른 버튼이 안 눌림.
@@ -1191,7 +1190,6 @@ if (cfg) {
       const d = snap.data();
       S.remote = JSON.parse(JSON.stringify(Object.fromEntries(KINDS.map(k => [k, d[k] || {}]))));
       for (const k of KINDS) S[k] = Object.values(JSON.parse(JSON.stringify(S.remote[k]))).sort(byOrder);
-      S.fridge = JSON.parse(JSON.stringify(d.fridge || {})); // nur lesen: Platzregeln der Kühlschrank-App / 읽기만: 냉장고 앱의 자리 규칙
       S.stores.sort((a, b) => rank(a) - rank(b));
       keep();
       refresh();
